@@ -1,0 +1,103 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+
+# More info about Globals: https://github.com/awslabs/serverless-application-model/blob/master/docs/globals.rst
+Globals:
+  Function:
+    # You can add LoggingConfig parameters such as the Logformat, Log Group, and SystemLogLevel or ApplicationLogLevel. Learn more here https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-resource-function.html#sam-function-loggingconfig.
+    LoggingConfig:
+      LogFormat: JSON
+
+Resources:
+  StreamToIceberg:
+    Type: AWS::Serverless::Function # More info about Function Resource: https://github.com/awslabs/serverless-application-model/blob/master/versions/2016-10-31.md#awsserverlessfunction
+    Properties:
+      FunctionName: stream-to-iceberg
+      CodeUri: stream_to_iceberg/
+      Handler: code.app.lambda_handler
+      Runtime: python3.12
+
+      # NOTE: adjsut as needed
+      Timeout: 90
+      MemorySize: 5000
+      # NOTE: on first invocation against a new endpoint, this function will give a CreateMultipartUpload access error
+      # not sure how to fix as it resolves on the next invocation & PutTableData is already granted
+      # with retries it's not really an issue, but not ideal!
+      EventInvokeConfig:
+        MaximumRetryAttempts: 2
+      Architectures:
+        - x86_64
+
+      Role: !Sub "${TablesRole.Arn}"
+
+  TablesRole:
+    Type: "AWS::IAM::Role"
+    Properties:
+      RoleName: banner-to-iceberg
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: "Allow"
+            Principal:
+              Service:
+                - lambda.amazonaws.com
+            Action: "sts:AssumeRole"
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        # NOTE: lf analogue - SUPER on ALL_TABLES (w/o SUPER can't even load_table)
+        # lf analogue - Decribe on DB / namespace
+        - PolicyName: s3
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Action: lakeformation:GetDataAccess
+                Effect: Allow
+                Resource: "*"
+                Sid: LakeFormationDataAccessPermissionsForS3TableBucketGLUE
+              - Action:
+                  - glue:UpdateTable
+                  - glue:GetTables
+                  - glue:GetTable
+                  - glue:GetDatabases
+                  - glue:GetDatabase
+                  - glue:GetCatalog
+                  - glue:CreateTable
+                Effect: Allow
+                Resource:
+                  - !Sub arn:aws:glue:us-east-1:${AWS::AccountId}:table/s3tablescatalog/your-catalog-name/your-db/*
+                  - !Sub arn:aws:glue:us-east-1:${AWS::AccountId}:database/s3tablescatalog/your-catalog-name/your-db
+                  - !Sub arn:aws:glue:us-east-1:${AWS::AccountId}:catalog/s3tablescatalog/your-catalog-name
+                  - !Sub arn:aws:glue:us-east-1:${AWS::AccountId}:catalog/s3tablescatalog
+                  - !Sub arn:aws:glue:us-east-1:${AWS::AccountId}:catalog
+                Sid: GluePolicies
+              - Action:
+                  - s3:GetObject
+                  - s3:*
+                Effect: Allow
+                Resource: arn:aws:s3:::your-s3-bucket*
+        - PolicyName: s3t
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Action:
+                  - s3tables:UpdateTableMetadataLocation
+                  - s3tables:RenameTable
+                  - s3tables:PutTableData
+                  - s3tables:ListTables
+                  - s3tables:ListTableBuckets
+                  - s3tables:ListNamespaces
+                  - s3tables:GetTableMetadataLocation
+                  - s3tables:GetTableData
+                  - s3tables:GetTableBucket
+                  - s3tables:GetTable
+                  - s3tables:GetNamespace
+                  - s3tables:DeleteTableBucket
+                  - s3tables:DeleteTable
+                  - s3tables:DeleteNamespace
+                  - s3tables:CreateTableBucket
+                  - s3tables:CreateTable
+                  - s3tables:CreateNamespace
+                Effect: Allow
+                Resource: !Sub arn:aws:s3tables:us-east-1:${AWS::AccountId}:bucket/your-catalog-name
+                Sid: LakeFormationDataAccessPermissionsForS3TableBucket

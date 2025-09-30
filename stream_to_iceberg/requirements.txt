@@ -1,0 +1,3 @@
+pyarrow
+pyiceberg[glue,pyarrow]==0.9.1
+s3fs

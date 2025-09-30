@@ -1,0 +1,15 @@
+{
+    "Records": [
+        {
+            "s3": {
+                "s3SchemaVersion": "1.0", 
+                "bucket": {
+                    "name": "bucketname", 
+                }, 
+                "object": {
+                    "key": "import/source/SCHEMA/OBJECT/LOAD00000001.csv.gz",
+                }
+            }
+        }
+    ]
+}

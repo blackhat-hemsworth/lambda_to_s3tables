@@ -1,0 +1,17 @@
+catalog:
+  # NOTE: to use glue (aws recommended) you have to click a spooky "external access" checkbox in lakeformation
+  # NOTE: fill "us-east-1" with your AWS region and 1234512345 with your AWS account
+  glue_catalog:
+    type: rest
+    uri: https://glue.us-east-1.amazonaws.com/iceberg
+    warehouse: 1234512345:s3tablescatalog/your-catalog-name
+    rest.sigv4-enabled: true
+    rest.signing-name: glue
+    rest.signing-region: us-east-1
+  rest_catalog:
+    type: rest
+    warehouse: arn:aws:s3tables:us-east-1:1234512345:bucket/your-catalog-name
+    uri: https://s3tables.us-east-1.amazonaws.com/iceberg
+    rest.sigv4-enabled: true
+    rest.signing-name: s3tables
+    rest.signing-region: us-east-1
